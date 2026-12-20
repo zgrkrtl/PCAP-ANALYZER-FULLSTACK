@@ -1,0 +1,31 @@
+# Gizli ayarlar: asla repoya girmez (.env.example girer)
+.env
+*.env
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Veritabanı ve yüklenen dosyalar (kullanıcı verisi)
+*.db
+*.sqlite3
+backend/data/
+
+# Test/örnek dışı pcap'ler (tests/ içindekiler hariç)
+*.pcap
+*.pcapng
+!backend/tests/fixtures/*.pcap
+!backend/tests/fixtures/*.pcapng
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# Editör / işletim sistemi
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
