@@ -11,9 +11,14 @@ bir dedektör olarak eklenebilir).
 
 ## Durum (her adım sonunda güncelle)
 - Bitti: Faz 0 (plan), Faz 1 (FastAPI iskeleti, `/health`, `/version`),
-  Faz 2 Adım 1 (`database.py`, `models.py`: `analyses` + `findings` tabloları).
-- Sırada: Faz 2 Adım 2 — Pydantic şemaları, router, `GET /analyses` ve
-  `GET /analyses/{id}` (bulgularıyla, yoksa 404).
+  Faz 2 (`database.py`, `models.py`, `schemas.py`, `routers/analyses.py`:
+  `GET /analyses` ve `GET /analyses/{id}`, yoksa 404).
+- Sırada: Faz 3 — `POST /analyses` ile dosya yükleme + doğrulama (uzantı, magic
+  bytes, boyut sınırı, rastgele ad, rate limit). Rate limit için `slowapi` mi
+  kendi sayacımız mı: Özgür'e sorulacak. `python-multipart` gerekecek, onu da sor.
+- `app.db`'de elle eklenmiş 2 deneme kaydı var (id 1 ve 2), gerçek analiz değil.
+- Bilinen eksik: SQLite saat dilimi saklamıyor, `uploaded_at` UTC ama `Z`'siz
+  dönüyor. Faz 6'da tarayıcı yerel saat sanmasın diye düzeltilecek.
 - Ortam: Windows, Python 3.15 (`backend/.venv`), repo
   github.com/zgrkrtl/PCAP-ANALYZER-FULLSTACK (`main`). Özgür VS Code kullanıyor,
   commit/push'u çoğu zaman kendisi yapıyor.

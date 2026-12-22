@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import JSON, DateTime, String, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -31,6 +31,13 @@ class Analysis(Base):
     duration_sec: Mapped[float | None]
     summary: Mapped[dict | None] = mapped_column(JSON)
 
+    # Kolon değil, Python tarafında bir kısayol: analysis.findings yazınca
+    # SQLAlchemy "SELECT ... FROM findings WHERE analysis_id = ?" çalıştırır.
+    # Analiz silinince bulguları da silinsin (cascade).
+    findings: Mapped[list["Finding"]] = relationship(
+        back_populates="analysis", cascade="all, delete-orphan"
+    )
+
 
 class Finding(Base):
     __tablename__ = "findings"
@@ -41,3 +48,5 @@ class Finding(Base):
     severity: Mapped[str] = mapped_column(String(10))
     description: Mapped[str]
     evidence: Mapped[dict] = mapped_column(JSON)
+
+    analysis: Mapped["Analysis"] = relationship(back_populates="findings")

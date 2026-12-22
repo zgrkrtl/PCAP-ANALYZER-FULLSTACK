@@ -18,6 +18,16 @@ engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine)
 
 
+# Her istek için bir oturum açar, istek bitince (hata olsa bile) kapatır.
+# Uçlarda "db: Session = Depends(get_db)" diye istenir.
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 # Bütün tablo sınıfları bundan türer. SQLAlchemy tabloları buradan tanır.
 class Base(DeclarativeBase):
     pass
