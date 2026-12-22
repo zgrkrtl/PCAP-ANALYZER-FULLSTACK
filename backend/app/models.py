@@ -1,0 +1,43 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, DateTime, String, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database import Base
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+# Her yüklenen pcap için bir satır.
+# "| None" olan kolonlar boş (NULL) olabilir: analiz bitene kadar değerleri yok.
+class Analysis(Base):
+    __tablename__ = "analyses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    size_bytes: Mapped[int]
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+    # pending -> processing -> done / failed
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    error_message: Mapped[str | None]
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    packet_count: Mapped[int | None]
+    duration_sec: Mapped[float | None]
+    summary: Mapped[dict | None] = mapped_column(JSON)
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"))
+    type: Mapped[str] = mapped_column(String(50))
+    severity: Mapped[str] = mapped_column(String(10))
+    description: Mapped[str]
+    evidence: Mapped[dict] = mapped_column(JSON)

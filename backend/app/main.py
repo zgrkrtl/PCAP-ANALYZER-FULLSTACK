@@ -1,5 +1,11 @@
 from fastapi import FastAPI
 
+from app.database import engine
+from app.models import Base
+
+# Henüz olmayan tabloları oluşturur, var olanlara dokunmaz.
+Base.metadata.create_all(engine)
+
 # Uygulamanın kendisi. uvicorn "app.main:app" derken bu değişkeni arar.
 app = FastAPI(title="PCAP Analyzer API")
 
