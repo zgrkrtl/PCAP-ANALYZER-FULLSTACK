@@ -13,7 +13,7 @@ bir dedektör olarak eklenebilir).
 - Bitti: Faz 0 (plan), Faz 1 (FastAPI iskeleti, `/health`, `/version`),
   Faz 2 (`database.py`, `models.py`, `schemas.py`, `routers/analyses.py`:
   `GET /analyses` ve `GET /analyses/{id}`, yoksa 404).
-- Sürüyor: Faz 3 (`POST /analyses` ile yükleme). Adımlar:
+- Bitti: Faz 3 (`POST /analyses` ile yükleme). Adımlar:
   - 3.1 bitti: uç dosyayı alıyor, ad + boyut döndürüyor (`python-multipart` kuruldu).
   - 3.2 bitti: uzantı + magic bytes kontrolü, uymayan dosyaya 400.
   - 3.3 bitti: `app/storage.py`, 50 MB sınırı (413), rastgele adla
@@ -24,8 +24,11 @@ bir dedektör olarak eklenebilir).
     kontrolü (51 MB üstü 413, başlık yoksa 411, bağlantı kapatılır).
   - 3.6 bitti: `app/rate_limit.py`, IP başına 60 saniyede 5 yükleme (429).
     Kendi sayacımız, bellekte; aynı middleware'de gövde okunmadan bakılır.
-  - Sırada (öneri): yükleme testleri, `pytest` + `httpx` kurulumu Özgür'e sorulacak.
-    Ardından Faz 4 (Scapy ile analiz).
+  - 3.7 bitti: `backend/tests/` (26 test), paketler `requirements-dev.txt`'de.
+    Testler geçici veritabanı ve klasör kullanır, gerçek `data/`'ya dokunmaz.
+- Faz 3 bitti. Sırada: Faz 4 (Scapy ile analiz), `scapy` kurulumu Özgür'e sorulacak.
+- Starlette test istemcisi `httpx` yerine `httpx2` istiyor (şimdilik sadece uyarı),
+  geçiş Özgür'e sorulacak.
 - Yayına alırken: nginx gibi bir vekil arkasında bütün istekler tek IP'den gelmiş
   görünür (rate limit herkesi birden keser), birden çok worker'da sayaç ayrı ayrı
   tutulur. İkisi de o zaman çözülecek.

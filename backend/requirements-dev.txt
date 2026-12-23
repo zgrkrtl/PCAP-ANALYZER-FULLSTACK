@@ -1,0 +1,4 @@
+# Sadece geliştirme için: testler. Sunucuda bunlara gerek yok.
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0
