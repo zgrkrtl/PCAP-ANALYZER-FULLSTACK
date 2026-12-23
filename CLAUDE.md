@@ -20,13 +20,21 @@ bir dedektör olarak eklenebilir).
     `backend/data/uploads/`'a kayıt.
   - 3.4 bitti: her yükleme `pending` kaydı açıyor, `201` dönüyor. Kaydın diskteki
     dosya yolu veritabanında YOK, Faz 4'te analize nasıl verileceği kararlaştırılacak.
-  - 3.5 sırada: rate limit (öneri: `slowapi` yerine kendi sayacımız, Özgür'e sorulacak).
+  - 3.5 bitti: `main.py`'de middleware, gövde okunmadan `Content-Length`
+    kontrolü (51 MB üstü 413, başlık yoksa 411, bağlantı kapatılır).
+  - 3.6 bitti: `app/rate_limit.py`, IP başına 60 saniyede 5 yükleme (429).
+    Kendi sayacımız, bellekte; aynı middleware'de gövde okunmadan bakılır.
+  - Sırada (öneri): yükleme testleri, `pytest` + `httpx` kurulumu Özgür'e sorulacak.
+    Ardından Faz 4 (Scapy ile analiz).
+- Yayına alırken: nginx gibi bir vekil arkasında bütün istekler tek IP'den gelmiş
+  görünür (rate limit herkesi birden keser), birden çok worker'da sayaç ayrı ayrı
+  tutulur. İkisi de o zaman çözülecek.
 - `app.db`'de elle eklenmiş 2 deneme kaydı var (id 1 ve 2), gerçek analiz değil.
 - Bilinen eksik: SQLite saat dilimi saklamıyor, `uploaded_at` UTC ama `Z`'siz
   dönüyor. Faz 6'da tarayıcı yerel saat sanmasın diye düzeltilecek.
 - Bilinen eksik: yüklenen dosyalar henüz silinmiyor (Faz 4'te analiz bitince).
-- Bilinen eksik: 50 MB kontrolü, dosyanın tamamı geçici klasöre alındıktan sonra
-  çalışıyor. Çok büyük isteği baştan kesmek yayına alırken çözülecek.
+- Faz 6'da: arayüz dosya boyutunu göndermeden önce de kontrol etsin; sunucu
+  bağlantıyı erken kapatınca tarayıcı 413 yerine ağ hatası gösterebilir.
 - Ortam: Windows, Python 3.15 (`backend/.venv`), repo
   github.com/zgrkrtl/PCAP-ANALYZER-FULLSTACK (`main`). Özgür VS Code kullanıyor,
   commit/push'u çoğu zaman kendisi yapıyor.

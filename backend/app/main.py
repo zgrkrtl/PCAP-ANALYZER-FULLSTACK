@@ -1,14 +1,58 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app.database import engine
 from app.models import Base
+from app.rate_limit import check_rate_limit
 from app.routers import analyses
+from app.storage import MAX_UPLOAD_BYTES
+
+# Gövdede dosyadan başka form bilgileri de var, onlar için 1 MB pay.
+# Kesin 50 MB sınırını upload_analysis uygular.
+MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024
 
 # Henüz olmayan tabloları oluşturur, var olanlara dokunmaz.
 Base.metadata.create_all(engine)
 
 # Uygulamanın kendisi. uvicorn "app.main:app" derken bu değişkeni arar.
 app = FastAPI(title="PCAP Analyzer API")
+
+
+# Middleware'de HTTPException yakalanmaz, ret cevabını kendimiz kurarız.
+# Connection: close -> cevaptan sonra bağlantıyı kapat, yoksa sunucu
+# reddettiği gövdeyi okuyup çöpe atmaya devam eder.
+def reject(status_code: int, detail: str, headers: dict | None = None):
+    return JSONResponse(
+        status_code=status_code,
+        content={"detail": detail},
+        headers={"Connection": "close", **(headers or {})},
+    )
+
+
+# Middleware: her istek, uca ulaşmadan önce buradan geçer.
+# Gövde henüz okunmadı, sadece başlıklar geldi: kabul etmeyeceğimiz
+# yüklemeyi diske hiç indirmeden burada reddederiz.
+@app.middleware("http")
+async def limit_uploads(request: Request, call_next):
+    if request.method == "POST":
+        ip = request.client.host if request.client else "bilinmiyor"
+        wait_seconds = check_rate_limit(ip)
+        if wait_seconds > 0:
+            return reject(
+                429,
+                f"Çok fazla yükleme yaptın, {wait_seconds} saniye sonra tekrar dene",
+                {"Retry-After": str(wait_seconds)},
+            )
+
+        content_length = request.headers.get("content-length")
+        if content_length is None:
+            return reject(411, "Content-Length başlığı gerekli")
+        if int(content_length) > MAX_REQUEST_BYTES:
+            return reject(413, "İstek çok büyük")
+
+    # Sorun yok: isteği uca ilet, onun cevabını döndür.
+    return await call_next(request)
+
 
 # routers/analyses.py içindeki uçları uygulamaya bağlar.
 app.include_router(analyses.router)
