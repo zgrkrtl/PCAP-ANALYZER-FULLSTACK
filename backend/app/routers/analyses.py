@@ -44,17 +44,17 @@ def get_analysis(analysis_id: int, db: Session = Depends(get_db)):
     return analysis
 
 
-# POST /analyses -> dosya yükleme. Dosyayı doğrular ve diske kaydeder:
-# veritabanı kaydı sonraki adımda eklenecek.
+# POST /analyses -> dosyayı doğrular, diske kaydeder, "pending" kaydı açar.
+# 201 Created: "istek başarılı ve yeni bir kayıt oluştu".
 # Parametrenin adı (file), formdaki alan adıyla aynı olmak zorunda.
-@router.post("")
-def upload_analysis(file: UploadFile):
+@router.post("", response_model=AnalysisListItem, status_code=201)
+def upload_analysis(file: UploadFile, db: Session = Depends(get_db)):
     # filename boş (None) gelebilir, o zaman "" kullanılır ve uzantı da "" olur.
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail="Sadece .pcap ve .pcapng dosyalar yüklenebilir",
+            detail="Sadece .pcap ve .pcapng dosyaları yüklenebilir",
         )
 
     # file.size'ı sunucu dosyayı alırken sayar, istemcinin beyanı değildir.
@@ -73,6 +73,19 @@ def upload_analysis(file: UploadFile):
             detail="Dosya içeriği geçerli bir pcap/pcapng değil",
         )
 
-    save_upload(file)
-    return {"filename": file.filename, "size_bytes": file.size}
+    path = save_upload(file)
+
+    # Ad sadece ekranda göstermek için: klasör kısmını at, kolona sığdır.
+    # status ve uploaded_at verilmedi, modeldeki varsayılanlar kullanılır.
+    analysis = Analysis(
+        filename=Path(file.filename).name[-255:], size_bytes=file.size
+    )
+    try:
+        db.add(analysis)
+        db.commit()
+    except Exception:
+        # Kayıt açılamadıysa dosyayı da sil, diskte sahipsiz kalmasın.
+        path.unlink(missing_ok=True)
+        raise
+    return analysis
 

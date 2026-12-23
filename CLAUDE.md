@@ -18,8 +18,9 @@ bir dedektör olarak eklenebilir).
   - 3.2 bitti: uzantı + magic bytes kontrolü, uymayan dosyaya 400.
   - 3.3 bitti: `app/storage.py`, 50 MB sınırı (413), rastgele adla
     `backend/data/uploads/`'a kayıt.
-  - 3.4 sırada: `pending` kaydı oluştur, `201` dön.
-  - 3.5: rate limit (öneri: `slowapi` yerine kendi sayacımız, Özgür'e sorulacak).
+  - 3.4 bitti: her yükleme `pending` kaydı açıyor, `201` dönüyor. Kaydın diskteki
+    dosya yolu veritabanında YOK, Faz 4'te analize nasıl verileceği kararlaştırılacak.
+  - 3.5 sırada: rate limit (öneri: `slowapi` yerine kendi sayacımız, Özgür'e sorulacak).
 - `app.db`'de elle eklenmiş 2 deneme kaydı var (id 1 ve 2), gerçek analiz değil.
 - Bilinen eksik: SQLite saat dilimi saklamıyor, `uploaded_at` UTC ama `Z`'siz
   dönüyor. Faz 6'da tarayıcı yerel saat sanmasın diye düzeltilecek.
