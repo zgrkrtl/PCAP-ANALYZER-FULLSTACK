@@ -26,7 +26,21 @@ bir dedektör olarak eklenebilir).
     Kendi sayacımız, bellekte; aynı middleware'de gövde okunmadan bakılır.
   - 3.7 bitti: `backend/tests/` (26 test), paketler `requirements-dev.txt`'de.
     Testler geçici veritabanı ve klasör kullanır, gerçek `data/`'ya dokunmaz.
-- Faz 3 bitti. Sırada: Faz 4 (Scapy ile analiz), `scapy` kurulumu Özgür'e sorulacak.
+- Faz 3 bitti. Şu an: Faz 4 (Scapy ile analiz). Dedektörler Faz 5'te. Adımlar:
+  - 4.1 bitti: `scapy` kuruldu, `app/analyzer.py` `analyze_pcap(path)` paket sayısı
+    ve süreyi döndürüyor, henüz API'ye bağlı değil. `tests/test_analyzer.py`.
+  - 4.2 bitti: `summary` içinde `protocols`, `top_source_ips` (gönderdiği pakete
+    göre ilk 10), `top_ports` (iki porttan küçüğü servis portu sayılır; bu bir tahmin).
+    `get_service_port`'u Özgür yazdı. `tests/test_analyzer.py` 12 test.
+  - 4.3 sırada: paket sayısı + süre sınırı, bozuk dosyada anlaşılır hata.
+  - 4.4: yüklemeye bağlama (arka plan görevi), durumlar, dosyayı silme. Öneri: dosya
+    yolu veritabanına yazılmaz, göreve parametre olarak verilir.
+  - 4.5: açılışta yarım kalan kayıt ve dosyaların temizliği.
+  - 4.6: uçtan uca testler.
+- Scapy bu bilgisayarda basit TCP paketlerinde saniyede ~10 bin paket okudu
+  (4.3'teki sınırları seçerken kullan).
+- Bilinen eksik: pcapng'de zaman damgasız paket (Simple Packet Block) olursa Scapy
+  şu anki saati koyar, süre yanlış çıkar. Nadir.
 - Starlette test istemcisi `httpx` yerine `httpx2` istiyor (şimdilik sadece uyarı),
   geçiş Özgür'e sorulacak.
 - Yayına alırken: nginx gibi bir vekil arkasında bütün istekler tek IP'den gelmiş
