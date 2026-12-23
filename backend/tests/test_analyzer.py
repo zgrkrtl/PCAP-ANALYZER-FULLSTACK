@@ -1,13 +1,14 @@
 import json
+from itertools import count
 
 import pytest
-from scapy.error import Scapy_Exception
 from scapy.layers.inet import ICMP, IP, TCP, UDP
 from scapy.layers.inet6 import IPv6
 from scapy.layers.l2 import ARP, Ether
 from scapy.utils import wrpcap, wrpcapng
 
-from app.analyzer import TOP_COUNT, analyze_pcap
+from app import analyzer
+from app.analyzer import TOP_COUNT, AnalysisError, analyze_pcap
 
 ETHER = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
 CLIENT = "10.0.0.1"
@@ -66,7 +67,7 @@ def test_invalid_file_raises_and_can_be_deleted(tmp_path):
     path = tmp_path / "a.pcap"
     path.write_bytes(b"\xd4\xc3\xb2\xa1")  # imza doğru, devamı yok
 
-    with pytest.raises(Scapy_Exception):
+    with pytest.raises(AnalysisError, match="okunamadı"):
         analyze_pcap(path)
 
     path.unlink()  # dosya açık kalsaydı Windows burada hata verirdi
@@ -168,3 +169,34 @@ def test_port_is_read_from_packet(tmp_path, layer, port):
     summary = summarize(tmp_path, [ETHER / IP(src=CLIENT, dst=SERVER) / layer])
 
     assert summary["top_ports"] == [{"port": port, "packets": 1}]
+
+
+# --- Sınırlar ---
+
+
+# monkeypatch ile sınırı 3'e indiriyoruz, 500 bin paket üretmeye gerek kalmıyor.
+def test_packet_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(analyzer, "MAX_PACKETS", 3)
+    path = tmp_path / "a.pcap"
+
+    wrpcap(str(path), make_packets([1, 2, 3]))
+    assert analyze_pcap(path).packet_count == 3  # tam sınırda sorun yok
+
+    wrpcap(str(path), make_packets([1, 2, 3, 4]))
+    with pytest.raises(AnalysisError, match="çok fazla paket"):
+        analyze_pcap(path)
+
+    path.unlink()  # sınır aşılınca da dosya kapanmış olmalı
+
+
+def test_time_limit(tmp_path, monkeypatch):
+    # Sahte saat: her bakışta 40 saniye ilerler. Gerçekten beklemiyoruz.
+    monkeypatch.setattr(analyzer, "monotonic", count(step=40).__next__)
+    path = tmp_path / "a.pcap"
+
+    wrpcap(str(path), make_packets([1]))
+    assert analyze_pcap(path).packet_count == 1  # 40. saniye, sınırın altında
+
+    wrpcap(str(path), make_packets([1, 2]))
+    with pytest.raises(AnalysisError, match="çok uzun sürdü"):
+        analyze_pcap(path)  # ikinci pakette 80. saniye

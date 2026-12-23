@@ -31,14 +31,18 @@ bir dedektör olarak eklenebilir).
     ve süreyi döndürüyor, henüz API'ye bağlı değil. `tests/test_analyzer.py`.
   - 4.2 bitti: `summary` içinde `protocols`, `top_source_ips` (gönderdiği pakete
     göre ilk 10), `top_ports` (iki porttan küçüğü servis portu sayılır; bu bir tahmin).
-    `get_service_port`'u Özgür yazdı. `tests/test_analyzer.py` 12 test.
-  - 4.3 sırada: paket sayısı + süre sınırı, bozuk dosyada anlaşılır hata.
-  - 4.4: yüklemeye bağlama (arka plan görevi), durumlar, dosyayı silme. Öneri: dosya
+    `get_service_port`'u Özgür yazdı. `tests/test_analyzer.py`.
+  - 4.3 bitti: `MAX_PACKETS` (500 bin) ve `MAX_SECONDS` (60), aşılırsa yarım sonuç
+    verilmez, `AnalysisError` atılır. Bozuk dosya da `AnalysisError`; mesajı
+    kullanıcıya gösterilebilir (4.4'te `error_message`'a yazılacak).
+  - 4.4 sırada: yüklemeye bağlama (arka plan görevi), durumlar, dosyayı silme. Öneri: dosya
     yolu veritabanına yazılmaz, göreve parametre olarak verilir.
   - 4.5: açılışta yarım kalan kayıt ve dosyaların temizliği.
   - 4.6: uçtan uca testler.
 - Scapy bu bilgisayarda basit TCP paketlerinde saniyede ~10 bin paket okudu
-  (4.3'teki sınırları seçerken kullan).
+  (sayımlarla daha yavaş). 50 MB en küçük paketlerle denendi: 500 bine varmadan
+  60 saniye sınırına takıldı, yani pratikte önce süre sınırı dolabilir.
+- Sonu kesik pcap hata sayılmaz: okunabilen paketlerle analiz edilir.
 - Bilinen eksik: pcapng'de zaman damgasız paket (Simple Packet Block) olursa Scapy
   şu anki saati koyar, süre yanlış çıkar. Nadir.
 - Starlette test istemcisi `httpx` yerine `httpx2` istiyor (şimdilik sadece uyarı),
