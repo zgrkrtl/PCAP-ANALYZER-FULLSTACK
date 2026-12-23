@@ -13,12 +13,19 @@ bir dedektör olarak eklenebilir).
 - Bitti: Faz 0 (plan), Faz 1 (FastAPI iskeleti, `/health`, `/version`),
   Faz 2 (`database.py`, `models.py`, `schemas.py`, `routers/analyses.py`:
   `GET /analyses` ve `GET /analyses/{id}`, yoksa 404).
-- Sırada: Faz 3 — `POST /analyses` ile dosya yükleme + doğrulama (uzantı, magic
-  bytes, boyut sınırı, rastgele ad, rate limit). Rate limit için `slowapi` mi
-  kendi sayacımız mı: Özgür'e sorulacak. `python-multipart` gerekecek, onu da sor.
+- Sürüyor: Faz 3 (`POST /analyses` ile yükleme). Adımlar:
+  - 3.1 bitti: uç dosyayı alıyor, ad + boyut döndürüyor (`python-multipart` kuruldu).
+  - 3.2 bitti: uzantı + magic bytes kontrolü, uymayan dosyaya 400.
+  - 3.3 bitti: `app/storage.py`, 50 MB sınırı (413), rastgele adla
+    `backend/data/uploads/`'a kayıt.
+  - 3.4 sırada: `pending` kaydı oluştur, `201` dön.
+  - 3.5: rate limit (öneri: `slowapi` yerine kendi sayacımız, Özgür'e sorulacak).
 - `app.db`'de elle eklenmiş 2 deneme kaydı var (id 1 ve 2), gerçek analiz değil.
 - Bilinen eksik: SQLite saat dilimi saklamıyor, `uploaded_at` UTC ama `Z`'siz
   dönüyor. Faz 6'da tarayıcı yerel saat sanmasın diye düzeltilecek.
+- Bilinen eksik: yüklenen dosyalar henüz silinmiyor (Faz 4'te analiz bitince).
+- Bilinen eksik: 50 MB kontrolü, dosyanın tamamı geçici klasöre alındıktan sonra
+  çalışıyor. Çok büyük isteği baştan kesmek yayına alırken çözülecek.
 - Ortam: Windows, Python 3.15 (`backend/.venv`), repo
   github.com/zgrkrtl/PCAP-ANALYZER-FULLSTACK (`main`). Özgür VS Code kullanıyor,
   commit/push'u çoğu zaman kendisi yapıyor.

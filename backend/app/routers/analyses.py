@@ -1,14 +1,29 @@
-from fastapi import APIRouter, Depends, HTTPException
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Analysis
 from app.schemas import AnalysisDetail, AnalysisListItem
+from app.storage import MAX_UPLOAD_BYTES, save_upload
 
 # Bu dosyadaki bütün uçlar /analyses ile başlar.
 # tags: /docs sayfasında bu uçları "analyses" başlığı altında toplar.
 router = APIRouter(prefix="/analyses", tags=["analyses"])
+
+ALLOWED_EXTENSIONS = {".pcap", ".pcapng"}
+
+# Dosyanın ilk 4 baytı (magic bytes). pcap'te dört hal var: zaman damgası
+# mikro/nanosaniye olabilir, baytlar da iki farklı sırada yazılmış olabilir.
+ALLOWED_MAGIC_BYTES = {
+    b"\xd4\xc3\xb2\xa1",  # pcap, mikrosaniye, little-endian (en yaygını)
+    b"\xa1\xb2\xc3\xd4",  # pcap, mikrosaniye, big-endian
+    b"\x4d\x3c\xb2\xa1",  # pcap, nanosaniye, little-endian
+    b"\xa1\xb2\x3c\x4d",  # pcap, nanosaniye, big-endian
+    b"\x0a\x0d\x0d\x0a",  # pcapng
+}
 
 
 # GET /analyses -> en yeni analiz en üstte.
@@ -27,4 +42,37 @@ def get_analysis(analysis_id: int, db: Session = Depends(get_db)):
     if analysis is None:
         raise HTTPException(status_code=404, detail="Analiz bulunamadı")
     return analysis
+
+
+# POST /analyses -> dosya yükleme. Dosyayı doğrular ve diske kaydeder:
+# veritabanı kaydı sonraki adımda eklenecek.
+# Parametrenin adı (file), formdaki alan adıyla aynı olmak zorunda.
+@router.post("")
+def upload_analysis(file: UploadFile):
+    # filename boş (None) gelebilir, o zaman "" kullanılır ve uzantı da "" olur.
+    extension = Path(file.filename or "").suffix.lower()
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Sadece .pcap ve .pcapng dosyalar yüklenebilir",
+        )
+
+    # file.size'ı sunucu dosyayı alırken sayar, istemcinin beyanı değildir.
+    if file.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Dosya en fazla {MAX_UPLOAD_BYTES // (1024 * 1024)} MB olabilir",
+        )
+
+    # Ad istemciden gelir, güvenilmez: içeriğin gerçekten pcap olduğuna da bak.
+    magic = file.file.read(4)
+    file.file.seek(0)  # başa sar, yoksa sonraki okuma 5. bayttan başlar
+    if magic not in ALLOWED_MAGIC_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail="Dosya içeriği geçerli bir pcap/pcapng değil",
+        )
+
+    save_upload(file)
+    return {"filename": file.filename, "size_bytes": file.size}
 
