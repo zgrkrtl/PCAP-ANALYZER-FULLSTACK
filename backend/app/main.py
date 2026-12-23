@@ -1,7 +1,10 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.database import engine
+from app.jobs import clean_up_interrupted
 from app.models import Base
 from app.rate_limit import check_rate_limit
 from app.routers import analyses
@@ -14,8 +17,17 @@ MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024
 # Henüz olmayan tabloları oluşturur, var olanlara dokunmaz.
 Base.metadata.create_all(engine)
 
+
+# lifespan: yield'den öncesi sunucu istek almaya başlamadan önce,
+# sonrası (burada bir şey yok) sunucu kapanırken çalışır.
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    clean_up_interrupted()
+    yield
+
+
 # Uygulamanın kendisi. uvicorn "app.main:app" derken bu değişkeni arar.
-app = FastAPI(title="PCAP Analyzer API")
+app = FastAPI(title="PCAP Analyzer API", lifespan=lifespan)
 
 
 # Middleware'de HTTPException yakalanmaz, ret cevabını kendimiz kurarız.

@@ -8,7 +8,7 @@ from scapy.layers.l2 import ARP, Ether
 from scapy.utils import wrpcap, wrpcapng
 
 from app import analyzer
-from app.analyzer import TOP_COUNT, AnalysisError, analyze_pcap
+from app.analyzer import TOP_COUNT, AnalysisError, analyze_pcap, count_packets
 
 ETHER = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
 CLIENT = "10.0.0.1"
@@ -34,7 +34,7 @@ def test_counts_packets_and_duration(tmp_path, write):
 
     result = analyze_pcap(path)
 
-    assert result.packet_count == 3
+    assert result.packet_count == count_packets(path) == 3
     assert result.duration_sec == pytest.approx(2.5)
 
 
@@ -180,11 +180,11 @@ def test_packet_limit(tmp_path, monkeypatch):
     path = tmp_path / "a.pcap"
 
     wrpcap(str(path), make_packets([1, 2, 3]))
-    assert analyze_pcap(path).packet_count == 3  # tam sınırda sorun yok
+    assert count_packets(path) == 3  # tam sınırda sorun yok
 
     wrpcap(str(path), make_packets([1, 2, 3, 4]))
     with pytest.raises(AnalysisError, match="çok fazla paket"):
-        analyze_pcap(path)
+        count_packets(path)
 
     path.unlink()  # sınır aşılınca da dosya kapanmış olmalı
 

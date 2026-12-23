@@ -1,9 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from app import rate_limit, storage
+from app import jobs, rate_limit, storage
 from app.database import get_db
 from app.main import app
 from app.models import Base
@@ -33,13 +33,15 @@ def engine(tmp_path):
 
 # İstek atan sahte tarayıcı. Ayrı bir sunucu başlatmaya gerek yok.
 @pytest.fixture
-def client(engine, upload_dir):
+def client(engine, upload_dir, monkeypatch):
     def get_test_db():
         with Session(engine) as db:
             yield db
 
     # Uçlar get_db isteyince gerçek veritabanı yerine test veritabanını ver.
     app.dependency_overrides[get_db] = get_test_db
+    # Arka plan görevi oturumunu kendisi açar, o da test veritabanını kullansın.
+    monkeypatch.setattr(jobs, "SessionLocal", sessionmaker(bind=engine))
     # Sayaç testler arasında ortak, her test sıfırdan başlasın.
     rate_limit._uploads.clear()
 

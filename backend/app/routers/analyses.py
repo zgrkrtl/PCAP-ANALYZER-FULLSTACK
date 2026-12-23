@@ -1,10 +1,11 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.jobs import run_analysis
 from app.models import Analysis
 from app.schemas import AnalysisDetail, AnalysisListItem
 from app.storage import MAX_UPLOAD_BYTES, save_upload
@@ -44,11 +45,16 @@ def get_analysis(analysis_id: int, db: Session = Depends(get_db)):
     return analysis
 
 
-# POST /analyses -> dosyayı doğrular, diske kaydeder, "pending" kaydı açar.
+# POST /analyses -> dosyayı doğrular, diske kaydeder, "pending" kaydı açar,
+# analizi arka plana bırakır. Sonuç GET /analyses/{id} ile takip edilir.
 # 201 Created: "istek başarılı ve yeni bir kayıt oluştu".
 # Parametrenin adı (file), formdaki alan adıyla aynı olmak zorunda.
 @router.post("", response_model=AnalysisListItem, status_code=201)
-def upload_analysis(file: UploadFile, db: Session = Depends(get_db)):
+def upload_analysis(
+    file: UploadFile,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     # filename boş (None) gelebilir, o zaman "" kullanılır ve uzantı da "" olur.
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
@@ -87,5 +93,8 @@ def upload_analysis(file: UploadFile, db: Session = Depends(get_db)):
         # Kayıt açılamadıysa dosyayı da sil, diskte sahipsiz kalmasın.
         path.unlink(missing_ok=True)
         raise
+
+    # Şimdi çalışmaz, sıraya girer: FastAPI cevabı gönderdikten sonra çağırır.
+    background_tasks.add_task(run_analysis, analysis.id, path)
     return analysis
 

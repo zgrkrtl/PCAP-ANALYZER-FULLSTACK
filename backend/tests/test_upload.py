@@ -8,6 +8,13 @@ PCAP = b"\xd4\xc3\xb2\xa1" + bytes(20)
 PCAPNG = b"\x0a\x0d\x0d\x0a" + bytes(20)
 
 
+# Buradaki testler sadece yüklemeye bakar: analiz çalışmasın, yoksa dosyayı
+# siler. autouse: bu dosyadaki her testte kendiliğinden devreye girer.
+@pytest.fixture(autouse=True)
+def no_analysis(monkeypatch):
+    monkeypatch.setattr(analyses, "run_analysis", lambda analysis_id, path: None)
+
+
 def upload(client, name="a.pcap", content=PCAP):
     return client.post("/analyses", files={"file": (name, content)})
 

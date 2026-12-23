@@ -30,6 +30,7 @@ class AnalysisListItem(BaseModel):
 
 # Tek analiz sayfası için tam hali: listedekiler + ayrıntılar + bulgular.
 class AnalysisDetail(AnalysisListItem):
+    progress: int
     error_message: str | None
     finished_at: datetime | None
     duration_sec: float | None

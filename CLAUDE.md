@@ -18,8 +18,7 @@ bir dedektör olarak eklenebilir).
   - 3.2 bitti: uzantı + magic bytes kontrolü, uymayan dosyaya 400.
   - 3.3 bitti: `app/storage.py`, 50 MB sınırı (413), rastgele adla
     `backend/data/uploads/`'a kayıt.
-  - 3.4 bitti: her yükleme `pending` kaydı açıyor, `201` dönüyor. Kaydın diskteki
-    dosya yolu veritabanında YOK, Faz 4'te analize nasıl verileceği kararlaştırılacak.
+  - 3.4 bitti: her yükleme `pending` kaydı açıyor, `201` dönüyor.
   - 3.5 bitti: `main.py`'de middleware, gövde okunmadan `Content-Length`
     kontrolü (51 MB üstü 413, başlık yoksa 411, bağlantı kapatılır).
   - 3.6 bitti: `app/rate_limit.py`, IP başına 60 saniyede 5 yükleme (429).
@@ -28,17 +27,27 @@ bir dedektör olarak eklenebilir).
     Testler geçici veritabanı ve klasör kullanır, gerçek `data/`'ya dokunmaz.
 - Faz 3 bitti. Şu an: Faz 4 (Scapy ile analiz). Dedektörler Faz 5'te. Adımlar:
   - 4.1 bitti: `scapy` kuruldu, `app/analyzer.py` `analyze_pcap(path)` paket sayısı
-    ve süreyi döndürüyor, henüz API'ye bağlı değil. `tests/test_analyzer.py`.
+    ve süreyi döndürüyor. `tests/test_analyzer.py`.
   - 4.2 bitti: `summary` içinde `protocols`, `top_source_ips` (gönderdiği pakete
     göre ilk 10), `top_ports` (iki porttan küçüğü servis portu sayılır; bu bir tahmin).
     `get_service_port`'u Özgür yazdı. `tests/test_analyzer.py`.
   - 4.3 bitti: `MAX_PACKETS` (500 bin) ve `MAX_SECONDS` (60), aşılırsa yarım sonuç
     verilmez, `AnalysisError` atılır. Bozuk dosya da `AnalysisError`; mesajı
-    kullanıcıya gösterilebilir (4.4'te `error_message`'a yazılacak).
-  - 4.4 sırada: yüklemeye bağlama (arka plan görevi), durumlar, dosyayı silme. Öneri: dosya
-    yolu veritabanına yazılmaz, göreve parametre olarak verilir.
-  - 4.5: açılışta yarım kalan kayıt ve dosyaların temizliği.
-  - 4.6: uçtan uca testler.
+    kullanıcıya gösterilir (`error_message`).
+  - 4.4 bitti: `app/jobs.py` `run_analysis(id, path)`, FastAPI `BackgroundTasks` ile
+    cevaptan sonra çalışır. Dosya yolu veritabanında YOK, parametre olarak verilir.
+    Önce `count_packets` (çözmeden sayar, `MAX_PACKETS` burada) `packet_count`'u yazar,
+    sonra `progress` (0-100) ilerler. Dosya her durumda silinir. `tests/test_jobs.py`.
+  - 4.5 bitti: açılışta (`main.py` `lifespan`) `clean_up_interrupted`: `pending` ve
+    `processing` kayıtlar `failed` olur, `uploads/` içindeki `.pcap`'ler silinir.
+    Dikkat: aynı anda ikinci sunucu/worker açılırsa birincinin süren analizlerini de
+    yarım kalmış sanar. Şimdilik tek sunucu, tek worker.
+  - 4.6 sırada: uçtan uca testler. Çoğu `test_jobs.py`'de var, eksik kalan: sınır
+    aşılınca API'den `failed` + mesaj dönmesi. Özgür'e bırakılabilir.
+- Faz 6'da: arayüz `GET /analyses/{id}`'yi 1-2 saniyede bir sorup `packet_count` ve
+  `progress` gösterecek (polling).
+- Bilinen eksik: aynı anda gelen analizler birbirini yavaşlatır (tek analiz ~5 sn,
+  üçü birden ~13 sn), 60 saniye sınırına takılabilirler. Gerekirse sıraya alınacak.
 - Scapy bu bilgisayarda basit TCP paketlerinde saniyede ~10 bin paket okudu
   (sayımlarla daha yavaş). 50 MB en küçük paketlerle denendi: 500 bine varmadan
   60 saniye sınırına takıldı, yani pratikte önce süre sınırı dolabilir.
@@ -50,10 +59,9 @@ bir dedektör olarak eklenebilir).
 - Yayına alırken: nginx gibi bir vekil arkasında bütün istekler tek IP'den gelmiş
   görünür (rate limit herkesi birden keser), birden çok worker'da sayaç ayrı ayrı
   tutulur. İkisi de o zaman çözülecek.
-- `app.db`'de elle eklenmiş 2 deneme kaydı var (id 1 ve 2), gerçek analiz değil.
+- 4.4'te `progress` kolonu eklendi: eski `app.db` silinmeli (Komutlar > Model değişince).
 - Bilinen eksik: SQLite saat dilimi saklamıyor, `uploaded_at` UTC ama `Z`'siz
   dönüyor. Faz 6'da tarayıcı yerel saat sanmasın diye düzeltilecek.
-- Bilinen eksik: yüklenen dosyalar henüz silinmiyor (Faz 4'te analiz bitince).
 - Faz 6'da: arayüz dosya boyutunu göndermeden önce de kontrol etsin; sunucu
   bağlantıyı erken kapatınca tarayıcı 413 yerine ağ hatası gösterebilir.
 - Ortam: Windows, Python 3.15 (`backend/.venv`), repo

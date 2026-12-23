@@ -24,6 +24,7 @@ class Analysis(Base):
 
     # pending -> processing -> done / failed
     status: Mapped[str] = mapped_column(String(20), default="pending")
+    progress: Mapped[int] = mapped_column(default=0)  # yüzde, 0-100
     error_message: Mapped[str | None]
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

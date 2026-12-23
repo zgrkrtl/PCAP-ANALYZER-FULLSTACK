@@ -1,3 +1,4 @@
+import logging
 import shutil
 import uuid
 from pathlib import Path
@@ -5,6 +6,8 @@ from pathlib import Path
 from fastapi import UploadFile
 
 from app.database import DATA_DIR
+
+logger = logging.getLogger(__name__)
 
 # Yüklenen dosyalar burada durur. backend/data/ git'e girmez ve
 # web'den erişilemez: bu klasörü dışarıya açan bir uç yok.
@@ -27,3 +30,14 @@ def save_upload(file: UploadFile) -> Path:
         path.unlink(missing_ok=True)
         raise
     return path
+
+
+# Önceki çalışmadan kalan dosyaları siler. Sadece açılışta çağrılmalı:
+# sunucu çalışırken buradaki dosyalar o an analiz ediliyor olabilir.
+def delete_leftover_uploads() -> None:
+    for path in UPLOAD_DIR.glob("*.pcap"):
+        try:
+            path.unlink()
+        except OSError:
+            # Bir dosya silinemedi diye sunucu açılmamazlık etmesin.
+            logger.warning("Eski yükleme silinemedi: %s", path.name)

@@ -1,4 +1,6 @@
 from collections import Counter
+from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
@@ -10,7 +12,7 @@ from scapy.layers.inet import IP, TCP, UDP
 from scapy.layers.inet6 import IPv6
 from scapy.layers.l2 import ARP
 from scapy.packet import Packet
-from scapy.utils import PcapReader
+from scapy.utils import PcapReader, RawPcapReader
 
 # "En çok ..." listelerinde kaç satır olsun.
 TOP_COUNT = 10
@@ -79,9 +81,41 @@ def top_list(counter: Counter, name: str) -> list[dict]:
     ]
 
 
+# Dosyayı verilen Scapy okuyucusuyla açar, iş bitince kapatır. "with" ile
+# kullanılır: yield'e kadar olan kısım girişte, sonrası çıkışta çalışır.
+@contextmanager
+def open_reader(path: Path, reader_class):
+    try:
+        # Dosyayı Scapy'ye açtırmak yerine kendimiz açıyoruz: Scapy geçersiz
+        # dosyada hata verirken dosyayı kapatmıyor, Windows da açık dosyayı sildirmiyor.
+        with path.open("rb") as file, reader_class(file) as reader:
+            yield reader
+    except Scapy_Exception as error:
+        # Scapy'nin İngilizce, teknik mesajı yerine anlaşılır bir mesaj.
+        # "from error": asıl hata kaybolmaz, sunucu kayıtlarında görünür.
+        raise AnalysisError("Dosya okunamadı, bozuk ya da eksik olabilir") from error
+
+
+# Paketleri çözmeden sadece sayar (RawPcapReader ham bayt verir), bu yüzden
+# analizden kat kat hızlıdır. Çok paketli dosyayı da baştan reddeder.
+def count_packets(path: Path) -> int:
+    packet_count = 0
+    with open_reader(path, RawPcapReader) as reader:
+        for _ in reader:
+            packet_count += 1
+            if packet_count > MAX_PACKETS:
+                raise AnalysisError(
+                    f"Dosyada çok fazla paket var (en fazla {MAX_PACKETS})"
+                )
+    return packet_count
+
+
 # Dosyayı baştan sona bir kez okur. Veritabanını ve API'yi bilmez:
 # yol alır, sonuç döndürür. Böylece tek başına test edilebilir.
-def analyze_pcap(path: Path) -> AnalysisResult:
+# on_packet: verilirse her paketten sonra "kaç paket bitti" sayısıyla çağrılır.
+def analyze_pcap(
+    path: Path, on_packet: Callable[[int], None] | None = None
+) -> AnalysisResult:
     packet_count = 0
     first_time = None
     last_time = None
@@ -92,43 +126,35 @@ def analyze_pcap(path: Path) -> AnalysisResult:
     ports = Counter()
 
     started_at = monotonic()
-    try:
-        # Dosyayı Scapy'ye açtırmak yerine kendimiz açıyoruz: Scapy geçersiz
-        # dosyada hata verirken dosyayı kapatmıyor, Windows da açık dosyayı sildirmiyor.
-        with path.open("rb") as file, PcapReader(file) as reader:
-            # Her turda diskten tek paket gelir, önceki paket bellekten atılır.
-            for packet in reader:
-                packet_count += 1
-                if packet_count > MAX_PACKETS:
-                    raise AnalysisError(
-                        f"Dosyada çok fazla paket var (en fazla {MAX_PACKETS})"
-                    )
-                if monotonic() - started_at > MAX_SECONDS:
-                    raise AnalysisError(
-                        f"Analiz çok uzun sürdü (en fazla {MAX_SECONDS} saniye)"
-                    )
+    with open_reader(path, PcapReader) as reader:
+        # Her turda diskten tek paket gelir, önceki paket bellekten atılır.
+        for packet in reader:
+            packet_count += 1
+            if monotonic() - started_at > MAX_SECONDS:
+                raise AnalysisError(
+                    f"Analiz çok uzun sürdü (en fazla {MAX_SECONDS} saniye)"
+                )
 
-                # Paketler dosyada zaman sırasında olmayabilir, bu yüzden ilk ve
-                # son paketi değil, en küçük ve en büyük zamanı tutuyoruz.
-                time = float(packet.time)
-                if first_time is None or time < first_time:
-                    first_time = time
-                if last_time is None or time > last_time:
-                    last_time = time
+            # Paketler dosyada zaman sırasında olmayabilir, bu yüzden ilk ve
+            # son paketi değil, en küçük ve en büyük zamanı tutuyoruz.
+            time = float(packet.time)
+            if first_time is None or time < first_time:
+                first_time = time
+            if last_time is None or time > last_time:
+                last_time = time
 
-                protocols[get_protocol(packet)] += 1
+            protocols[get_protocol(packet)] += 1
 
-                ip = get_ip_layer(packet)
-                if ip is not None:
-                    source_ips[ip.src] += 1
+            ip = get_ip_layer(packet)
+            if ip is not None:
+                source_ips[ip.src] += 1
 
-                port = get_service_port(packet)
-                if port is not None:
-                    ports[port] += 1
-    except Scapy_Exception as error:
-        # Scapy'nin İngilizce, teknik mesajı yerine anlaşılır bir mesaj.
-        # "from error": asıl hata kaybolmaz, sunucu kayıtlarında görünür.
-        raise AnalysisError("Dosya okunamadı, bozuk ya da eksik olabilir") from error
+            port = get_service_port(packet)
+            if port is not None:
+                ports[port] += 1
+
+            if on_packet is not None:
+                on_packet(packet_count)
 
     # Hiç paket yoksa zaman da yok, süre 0 kabul edilir.
     duration_sec = last_time - first_time if packet_count > 0 else 0.0
