@@ -25,7 +25,7 @@ bir dedektör olarak eklenebilir).
     Kendi sayacımız, bellekte; aynı middleware'de gövde okunmadan bakılır.
   - 3.7 bitti: `backend/tests/` (26 test), paketler `requirements-dev.txt`'de.
     Testler geçici veritabanı ve klasör kullanır, gerçek `data/`'ya dokunmaz.
-- Faz 3 bitti. Şu an: Faz 4 (Scapy ile analiz). Dedektörler Faz 5'te. Adımlar:
+- Bitti: Faz 4 (Scapy ile analiz). Adımlar:
   - 4.1 bitti: `scapy` kuruldu, `app/analyzer.py` `analyze_pcap(path)` paket sayısı
     ve süreyi döndürüyor. `tests/test_analyzer.py`.
   - 4.2 bitti: `summary` içinde `protocols`, `top_source_ips` (gönderdiği pakete
@@ -42,8 +42,9 @@ bir dedektör olarak eklenebilir).
     `processing` kayıtlar `failed` olur, `uploads/` içindeki `.pcap`'ler silinir.
     Dikkat: aynı anda ikinci sunucu/worker açılırsa birincinin süren analizlerini de
     yarım kalmış sanar. Şimdilik tek sunucu, tek worker.
-  - 4.6 sırada: uçtan uca testler. Çoğu `test_jobs.py`'de var, eksik kalan: sınır
-    aşılınca API'den `failed` + mesaj dönmesi. Özgür'e bırakılabilir.
+  - 4.6 bitti: uçtan uca testler `tests/test_jobs.py`'de (toplam 48 test).
+- Faz 4 bitti. Sırada: Faz 5 (kural tabanlı dedektörler, `findings` tablosu,
+  `app/detectors/thresholds.toml`).
 - Faz 6'da: arayüz `GET /analyses/{id}`'yi 1-2 saniyede bir sorup `packet_count` ve
   `progress` gösterecek (polling).
 - Bilinen eksik: aynı anda gelen analizler birbirini yavaşlatır (tek analiz ~5 sn,

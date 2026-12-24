@@ -5,7 +5,7 @@ from scapy.layers.l2 import Ether
 from scapy.utils import wrpcap
 from sqlalchemy.orm import Session
 
-from app import jobs
+from app import analyzer, jobs
 from app.main import app
 from app.models import Analysis
 
@@ -61,6 +61,16 @@ def test_corrupt_file_is_failed_and_deleted(client, upload_dir):
     assert analysis["status"] == "failed"
     assert "okunamadı" in analysis["error_message"]
     assert analysis["finished_at"] is not None
+    assert list(upload_dir.iterdir()) == []
+
+
+# Paket sınırı aşılınca kayıt "failed" olmalı, dosya silinmeli.
+def test_too_many_packets_is_failed(client, upload_dir, pcap, monkeypatch):
+    monkeypatch.setattr(analyzer, "MAX_PACKETS", 3)  # pcap'te 4 paket var
+    _, analysis = upload_and_get(client, pcap)
+
+    assert analysis["status"] == "failed"
+    assert "çok fazla paket" in analysis["error_message"]
     assert list(upload_dir.iterdir()) == []
 
 
